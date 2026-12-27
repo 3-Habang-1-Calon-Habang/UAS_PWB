@@ -1,0 +1,164 @@
+<?php
+defined('BASEPATH') or exit('No direct script access allowed');
+
+/**
+ * @property CI_Session $session
+ * @property CI_Form_validation $form_validation
+ * @property CI_Input $input
+ * @property pelanggan_model $pelanggan_model
+ */
+
+class pelanggan_controller extends CI_Controller {
+
+   public function __construct() {
+      parent::__construct();
+      $this->load->model('pelanggan_model');
+   }
+
+   public function login() {
+      if ($this->session->has_userdata('pelanggan_login')) {
+         redirect(base_url());
+         die;
+      }
+
+      $this->form_validation->set_rules('email', 'Email', 'required');
+      $this->form_validation->set_rules('password', 'Password', 'required');
+
+         if ($this->form_validation->run() !== FALSE) {
+               $this->__login();
+         } 
+
+         else {
+               $this->load->view('ecom/template/header');
+               $this->load->view('ecom/pelanggan_login');
+               $this->load->view('ecom/template/footer');
+         }
+   }
+
+   public function register() {
+      if ($this->session->has_userdata('pelanggan_login')) {
+         redirect(base_url());
+         die;
+      }
+         // set required semua
+         // rule lengkap -- > https://codeigniter.com/userguide3/libraries/form_validation.html#rule-reference
+         $this->form_validation->set_rules('nama_pelanggan', 'Nama Lengkap', 'required');
+         $this->form_validation->set_rules('notelp', 'No Telpon', 'required');
+         $this->form_validation->set_rules('alamat', 'Alamat', 'required');
+         $this->form_validation->set_rules('kota', 'Kota Tinggal', 'required');
+         $this->form_validation->set_rules('kode_pos', 'Kode POS', 'required');
+         $this->form_validation->set_rules('provinsi', 'Provinsi', 'required');
+         $this->form_validation->set_rules('email', 'Alamat Email', 'required');
+         $this->form_validation->set_rules('password', 'Password', 'required');
+
+      if ($this->form_validation->run() !== FALSE) {
+         $this->__register();
+      }
+
+      else {
+         $this->load->view('ecom/template/header');
+         $this->load->view('ecom/pelanggan_register');
+         $this->load->view('ecom/template/footer');
+      }
+   }
+
+   private function __login() {
+      $email = $this->input->post('email');
+      $password = md5($this->input->post('password'));
+      $check = $this->pelanggan_model->check_login($email, $password);
+      if ($check) {
+         $session_data = array(
+               'id'    => $check['id_pelanggan'],
+               'email' => $check['email'],
+               'nama_pelanggan'  => $check['nama_pelanggan'],
+               'pelanggan_login' => TRUE
+         );
+         $this->session->set_userdata($session_data);
+         redirect(base_url());
+
+      } 
+
+      else {
+         $this->session->set_flashdata('message', '
+               <div class="alert alert-danger d-flex align-items-center alert-dismissible fade show" role="alert">
+                  <div>
+                     Email atau Password Salah-!
+                  </div>
+               </div>
+         ');
+      }
+
+      redirect('login');
+   }
+
+   private function __register() {
+      $email = $this->input->post('email');
+      //check apakah email sudah di daftarkan?
+      //atau bisa juga dengan menggunakan form_validation dengan rulse is_unique pada email
+      if (!($this->pelanggan_model->get_by_email($email))) {
+         $data = [
+               'email'          => $email,
+               'password'       => md5($this->input->post('password')),
+               'nama_pelanggan' => ucwords($this->input->post('nama_pelanggan')),
+               'notelp' => $this->input->post('notelp'),
+               'alamat'         => ucwords($this->input->post('alamat')),
+               'kota'           => ucwords($this->input->post('kota')),
+               'kode_pos'       => $this->input->post('kode_pos'),
+               'provinsi'       => ucwords($this->input->post('provinsi'))
+         ];
+
+         $simpan = $this->pelanggan_model->tambah($data);
+         if ($simpan) {
+               $this->session->set_flashdata('message', '
+                  <div class="alert alert-success d-flex align-items-center alert-dismissible fade show" role="alert">
+                     <div>
+                           Berhasil Register, Silakan <b>Login-!</b>
+                     </div>
+                  </div>
+               ');
+         } 
+         
+         else {
+               $this->session->set_flashdata('message', '
+                  <div class="alert alert-danger d-flex align-items-center alert-dismissible fade show" role="alert">
+                     <div>
+                           Gagal Melakukan Regsitrasi-!
+                     </div>
+                  </div>
+               ');
+         }
+      } 
+
+      else {
+         $this->session->set_flashdata('message', '
+               <div class="alert alert-danger d-flex align-items-center alert-dismissible fade show" role="alert">
+                  <div>
+                     Email yang Anda Masukan Sudah Terdaftar-!
+                  </div>
+               </div>
+         ');
+      }
+      redirect('register');
+   }
+
+   public function profil() {
+      //jika belum login, arahkan kembali ke halaman login
+      if (!$this->session->has_userdata('pelanggan_login')) {
+         redirect('login');
+         die;
+      }
+
+      $id_pelanggan = $this->session->userdata('id');
+      $data['pelanggan'] = $this->pelanggan_model->get_by_id($id_pelanggan);
+
+      $this->load->view('ecom/template/header');
+      $this->load->view('ecom/pelanggan_profil', $data);
+      $this->load->view('ecom/template/footer');
+   }
+
+   public function logout() {
+      $session_data = array('id', 'email', 'nama_pelanggan', 'pelanggan_login');
+      $this->session->unset_userdata($session_data);
+      redirect(base_url());
+   }
+}
